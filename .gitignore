@@ -1,17 +1,18 @@
 #virtual environnement
 venv/
+.venv/
 
 #pycache
 __pycache__/
-.pyc 
-data/
+*.pyc 
+
+#données
+data/*
+!data/export.csv.gz
+
 # PyInstaller build files
 build/
 dist/
-*.spec
 
-# Raw data
-data/raw/
-
-#le csv
-data/*.csv
+# Rapports de test
+rapport_test.txt
