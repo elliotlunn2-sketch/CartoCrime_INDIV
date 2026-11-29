@@ -2,9 +2,10 @@
 import pandas as pd
 
 from chargeur_donnees import ChargeurDonnees
+from constantes import CHEMIN_DONNEES
 from risk_calculator import CalculateurRisque
 
-chargeur = ChargeurDonnees("data/export.csv")
+chargeur = ChargeurDonnees(CHEMIN_DONNEES)
 df = chargeur.charger()
 calc = CalculateurRisque(df)
 secteurs = chargeur.secteurs()
@@ -16,7 +17,7 @@ scenario = {
     "secteur": "Hollywood",
     "heure": 12,
     "age": 25,
-    "sexe" : "H",
+    "sexe" : "M",
     #"type_lieu": "STREET",
     "jour_semaine": 5
 }
@@ -52,7 +53,7 @@ def centiles(ages):
                             "sexe": sexe
                         }
                         resultat = calc.calculer_indice(s)
-                        indices.append(resultat.indice)
+                        indices.append(resultat.indice_brut)
 
     serie = pd.Series(indices)
     

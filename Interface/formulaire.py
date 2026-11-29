@@ -1,11 +1,11 @@
 import customtkinter as ctk
-from constantes import SECTEURS, JOURS, SEXES
+from constantes import JOURS, SEXES
 
 #Classe gérant l'entrée de données, (Tout le panneau de gauche)
 class Formulaire(ctk.CTkFrame):
 
     #Initialisation des éléments de base
-    def __init__(self, master, on_analyser):
+    def __init__(self, master, on_analyser, secteurs):
         super().__init__(master, corner_radius=15)
         self.rangee = 2
         self.on_analyser = on_analyser
@@ -16,7 +16,7 @@ class Formulaire(ctk.CTkFrame):
         self.sexe = self._ajouter_champ("Sexe", ctk.CTkSegmentedButton(self, values=list(SEXES.keys())))
         self.sexe.set("Femme")
         self.jour = self._ajouter_champ("Jour", ctk.CTkOptionMenu(self, values=JOURS))
-        self.secteur = self._ajouter_champ("Secteur", ctk.CTkOptionMenu(self, values=SECTEURS))
+        self.secteur = self._ajouter_champ("Secteur", ctk.CTkOptionMenu(self, values=secteurs))
         
         #Label de l'entrée de l'heure
         self.label_heure = ctk.CTkLabel(self, text="Heure: 17h")

@@ -1,5 +1,5 @@
 import customtkinter as ctk
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 from exportation import Exportation
 from Interface.formulaire import Formulaire
 from Interface.resultats import Resultats
@@ -10,11 +10,10 @@ from comparateur_scenarios import ComparateurScenarios
 
 #Classe App, arrange et presente l'interface pratique.
 class App (ctk.CTk):
-    def __init__(self):
+    def __init__(self, donnees):
         super().__init__()
 
-        #importation et nettoyage des données
-        donnees = ChargeurDonnees("data/export.csv").charger()
+        #Données déjà chargées et validées par main.py.
         self.donnees = donnees
         self.calculateur = CalculateurRisque(donnees)
         self.graphiques = Graphiques(donnees)
@@ -34,17 +33,17 @@ class App (ctk.CTk):
 
 
         #Création des figures
-        graphiques = Graphiques(donnees)
         figures = {
-            "Jour × heure": graphiques.carte_chaleur(),
-            "Par heure": graphiques.par_heure(),
-            "Par secteur": graphiques.par_secteur(),
-            "Par lieu": graphiques.par_lieu(),
-            "Par âge": graphiques.par_age(),
+            "Jour × heure": self.graphiques.carte_chaleur(),
+            "Par heure": self.graphiques.par_heure(),
+            "Par secteur": self.graphiques.par_secteur(),
+            "Par lieu": self.graphiques.par_lieu(),
+            "Par âge": self.graphiques.par_age(),
         }
 
         #Création des panneau formulaire et résultats
-        self.left_panel = Formulaire(self, on_analyser=self.analyser)
+        secteurs = sorted(donnees["secteur"].unique())
+        self.left_panel = Formulaire(self, on_analyser=self.analyser, secteurs=secteurs)
         self.right_panel  = Resultats(self, figures)     
         self.left_panel.grid(row=0, column=0, sticky="ns", padx=15, pady=15)
         self.right_panel.grid(row=0, column=1, sticky="nsew", padx=(0, 15), pady=15)
@@ -82,66 +81,51 @@ class App (ctk.CTk):
         )
 
 
-
-    #fonction d'analyse du scénario
     def analyser(self, scenario):
         try:
             resultat = self.calculateur.calculer_indice(scenario)
             top, source_top = self.calculateur.top_crimes(scenario, avec_source=True)
             figure_top = self.graphiques.top_5(top, source_top)
             figure = self.graphiques.carte_chaleur(scenario)
-            self.right_panel.afficher(resultat, top, figure, figure_top)
-            self.bouton_export.configure(
-                state="normal",
-                command=lambda: self.exporter_rapport(scenario, resultat, top)
-            )
 
-             # Section pour comparateur
+            preparation = None
+            if self.scenario1 is not None:
+                preparation = self.preparer_comparaison(scenario)
+
+            self.right_panel.afficher(resultat, top, figure, figure_top, selectionner=(self.scenario1 is None))
+            self.bouton_export.configure(
+                text="Exporter le rapport",
+                state="normal",
+                command=lambda: self.exporter_rapport(scenario, resultat, top, source_top)
+            )
+            if preparation is not None:
+                comparaison, figure_indices, figure_contributions = preparation
+                self.right_panel.afficher_comparaison(
+                    comparaison, figure_indices, figure_contributions
+                )
+                self.bouton_export.configure(
+                    text="Exporter la comparaison",
+                    command=lambda 
+                    c=comparaison:
+                        self.exporter_comparaison(c["scenario1"], c["scenario2"], c)
+                )
+
+            # Section pour comparateur
             self.dernier_scenario = scenario.copy()
             self.bouton_comparaison.configure(state="normal")
-            
-            # Comparer les scenarios si le dernier a ete memoriser.
-            # Mon code ne marchait pas donc, j'ai fais des prints pour voir cest ou que ca buggait.
-            if self.scenario1 is not None:
-                print("Debut de la comparaison")
-                comparaison = self.comparateur.comparer(
-                    self.scenario1,
-                    scenario
-                )
+        except ValueError as erreur:
+            messagebox.showerror("Analyse impossible", str(erreur), parent=self)
 
-                print("Calcul de la comparaison reussi")
-
-                figure_indices = self.graphiques.comparer_indices(
-                    comparaison
-                )
-                print("Graphique des indices créé")
-
-                figure_contributions = None
-                if comparaison["contributions"] is not None:
-                    figure_contributions = (
-                        self.graphiques.graphique_contributions(
-                            comparaison["contributions"]
-                        )
-                    )
-
-                print("Début de l'affichage des graphiques")
-
-                self.right_panel.afficher_comparaison(
-                    comparaison,
-                    figure_indices,
-                    figure_contributions
-                )
-
-                print("Affichage terminé")
-
-            
-
-        except ValueError as e:
-            print("Erreur :", e)
+    def preparer_comparaison(self, scenario):
+            comparaison = self.comparateur.comparer(self.scenario1, scenario)
+            figure_indices = self.graphiques.comparer_indices(comparaison)
+            figure_contributions = None
+            if comparaison["contributions"] is not None:
+                figure_contributions = self.graphiques.graphique_contributions(comparaison)
+            return comparaison, figure_indices, figure_contributions
 
 
-
-    def exporter_rapport(self, scenario, resultat, top):
+    def exporter_rapport(self, scenario, resultat, top, source_top):
         chemin = filedialog.asksaveasfilename(
             title="Enregistrer le rapport",
             initialfile="rapport_cartocrime.txt",
@@ -149,7 +133,26 @@ class App (ctk.CTk):
             filetypes=[("Fichier texte", "*.txt")]
         )
         if chemin:
-            Exportation().exporter(chemin, scenario, resultat, top, self.donnees)
+            try:
+                Exportation().exporter(chemin, scenario, resultat, top, self.donnees, source_top)
+            except OSError as erreur:
+                messagebox.showerror("Exportation impossible", str(erreur), parent=self)
+
+
+    def exporter_comparaison(self, scenario1, scenario2, comparaison):
+        chemin = filedialog.asksaveasfilename(
+                    title="Enregistrer la comparaison",
+                    initialfile="comparaison_cartocrime.txt",
+                    defaultextension=".txt",
+                    filetypes=[("Fichier texte", "*.txt")]
+        )
+        if chemin:
+            try:
+                Exportation().exporter_comparaison(
+                    chemin, scenario1, scenario2, comparaison, self.donnees)
+            except OSError as erreur:
+                messagebox.showerror("Exportation impossible", str(erreur), parent=self)
+
 
     def memoriser_scenario(self):
         if self.scenario1 is None:

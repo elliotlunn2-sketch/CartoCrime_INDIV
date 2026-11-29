@@ -1,4 +1,4 @@
-"""Calcul de l'indice de risque relatif et du top des crimes"""
+"""Calcul d'un indice descriptif de fréquences relatives et du classement des crimes rapportés."""
 
 import pandas as pd
 
@@ -23,12 +23,14 @@ FACTEURS_DANS_SECTEUR = ["jour_semaine", "heure", "tranche_age", "sexe"]
 
 
 class ResultatRisque:
-    def __init__(self, indice, categorie, indices_partiels, facteur_dominant, partiels_bruts=None):
-        self.indice = indice                            # Indice du risque relatif
+    def __init__(self, indice, categorie, indices_partiels, facteur_dominant, partiels_bruts=None, indice_brut=None, facteurs_ignores=None):
+        self.indice = indice                            # Indice affiché, arrondi.
+        self.indice_brut = indice if indice_brut is None else indice_brut
+        self.facteurs_ignores = [] if facteurs_ignores is None else facteurs_ignores
         self.categorie = categorie                      # Catégorie de risque (faible, moyen, élevé)
         self.indices_partiels = indices_partiels        # ex "heure": 1.8, "secteur": 0.5, "age": 1.2, "sexe": 1.0
         self.facteur_dominant = facteur_dominant        # facteur qui a le plus contribué à l'indice de risque relatif
-        self.partiels_bruts = partiels_bruts            # Indices partiels bruts (avant normalisation)
+        self.partiels_bruts = partiels_bruts            # Indices partiels bruts (avant arrondissements)
 
     def __str__(self):
         return f"Indice: {self.indice}, Catégorie: {self.categorie}, Indices partiels: {self.indices_partiels}, Facteur dominant: {self.facteur_dominant}"
@@ -49,8 +51,8 @@ class CalculateurRisque:
         """Pour un facteur dans un ensemble de données: nb d'incidents par valeur + moyenne de référence."""
         total = len(donnees)
         comptes = donnees[facteur].value_counts()
-        if facteur == "heure" and 12 in comptes.index:
-            comptes = comptes.astype(float)
+        if facteur == "heure":
+            comptes = comptes.reindex(range(24), fill_value=0).astype(float)
             comptes[12] = (comptes.get(11, 0) + comptes.get(13, 0)) / 2
 
             total = comptes.sum()  # Recalculer le total après la modification du compte de 12h
@@ -104,7 +106,7 @@ class CalculateurRisque:
         return {cle:valeur
                  for cle, valeur in valeurs.items()
                    if valeur is not None}
-    #retourne un dictionnaire
+    
 
     def calculer_indice(self, scenario: dict):
         """Indice partiel = incidents de la valeur / moyenne de référence du facteur.
@@ -129,6 +131,7 @@ class CalculateurRisque:
 
         # Calculer les facteurs à l'intérieur du secteur
         references = self._reference_du_secteur(secteur)
+        facteurs_ignores = []
 
         for facteur, valeur in valeurs.items():
             if facteur in references:               # Ici on ignore type_lieu et le secteur
@@ -136,12 +139,14 @@ class CalculateurRisque:
 
                 # Ignorer le facteur si sa moyenne est invalide.
                 if pd.isna(moyenne) or moyenne <= 0:
+                    facteurs_ignores.append(facteur)
                     continue
 
                 nb_incidents = comptes.get(valeur, 0)
 
-                # Aucune observation ne permet pas de conclure que le risque est nécessairement faible.
+                # L'absence d'observations ne signifie pas nécessairement que la fréquence réelle est faible.
                 if nb_incidents == 0:
+                    facteurs_ignores.append(facteur)
                     continue
 
                 partiels[facteur] = float(nb_incidents / moyenne)
@@ -165,9 +170,11 @@ class CalculateurRisque:
             categorie = self._categorie(indice),
             indices_partiels = {f: round(v, 2) for f,v in partiels.items()},
             facteur_dominant = dominant,
-            partiels_bruts = {f: max(v, 0.01) for f,v in partiels.items()}
+            partiels_bruts = {f: max(v, 0.01) for f,v in partiels.items()},
+            indice_brut=indice,
+            facteurs_ignores=facteurs_ignores
         )
-    #retourne un ResultatRisque
+    
 
     @staticmethod
     def _categorie(indice : float):
@@ -176,7 +183,6 @@ class CalculateurRisque:
         if indice <= SEUILS_ELEVES:
             return "moyen"
         return "élevé"
-    #retourne un string
     
 
                             #...Le top des crimes...
@@ -187,7 +193,7 @@ class CalculateurRisque:
 
         masque = self.donnees["secteur"] == scenario["secteur"]
         for facteur, valeur in self._valeur_du_scenario(scenario).items():
-            if facteur != "secteur":
+            if facteur != "secteur" and facteur in self.donnees.columns:
                 masque &= self.donnees[facteur] == valeur
 
         selection = self.donnees[masque]
@@ -196,7 +202,7 @@ class CalculateurRisque:
 
         if len(selection) < MIN_INCIDENTS_TOP:
             selection = self.donnees[self.donnees["secteur"] == scenario["secteur"]]
-            source = f"Sectuer entier ({scenario['secteur']}) : moins de {MIN_INCIDENTS_TOP} incidents pour le scénario"
+            source = f"Secteur entier ({scenario['secteur']}) : moins de {MIN_INCIDENTS_TOP} incidents pour le scénario"
 
         top = selection["type_crime"].value_counts().head(n)
 

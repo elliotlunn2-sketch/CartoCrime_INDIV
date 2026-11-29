@@ -18,12 +18,16 @@ class ChargeurDonnees:
         #Date, jour de la semaine (0 = lundi) et heure (2200 devient 22).
         df["date"] = pd.to_datetime(df["DATE OCC"], format="%Y %b %d %I:%M:%S %p", errors="coerce")
         df["jour_semaine"] = df["date"].dt.dayofweek
-        df["heure"] = pd.to_numeric(df["TIME OCC"], errors="coerce") // 100
+        horaire = pd.to_numeric(df["TIME OCC"], errors='coerce')
+        heures = horaire // 100
+        minutes = horaire % 100
+        valides = (horaire % 1 == 0) & heures.between(0, 23) & minutes.between(0, 59)
+        df["heure"] = heures.where(valides)
 
-        #Enlever les lignes sans dates ou avec des heures impossibles.
-        df = df.dropna(subset=["date", "heure"])
-        df = df[(df["heure"] >= 0) & (df["heure"] <= 23)].copy()
+        #Retirer les dates et les heures invalides.
+        df = df.dropna(subset=["date", "heure"]).copy()
         df["heure"] = df["heure"].astype(int)
+        df["jour_semaine"] = df["jour_semaine"].astype(int)
 
         #Mettre les ages invalides au vide, mais on garde la ligne
         df["age"] = pd.to_numeric(df["age"], errors="coerce")
@@ -38,6 +42,9 @@ class ChargeurDonnees:
 
         #Pour garder seulement les colonnes qu'on a besoin dans le calculateur de risque.
         df = df[["date", "jour_semaine", "heure", "secteur", "type_lieu", "type_crime", "age", "sexe"]]
+
+        if df.empty:
+            raise ValueError("Aucune donnée valide après le nettoyage du fichier CSV.")
 
         self.donnees = df.reset_index(drop=True)
         return self.donnees

@@ -7,7 +7,7 @@ FOND = "#2b2b2b"
 TEXTE = "#dce4ee"
 ACCENT = "#3b82f6"
 SURLIGNE = "#ef4444"
-JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
+from constantes import JOURS, NOMS_FACTEURS
 
 class Graphiques:
     def __init__(self, donnees):
@@ -19,11 +19,15 @@ class Graphiques:
 
         # Corriger le pic de midi pour l'affichage.
         nombres = nombres.astype(float)
+        midi_brut = nombres[12]
         nombres[12] = (nombres[11] + nombres[13]) / 2
 
         fig = Figure(figsize = (6,3))
         ax = fig.add_subplot()
-        ax.bar(nombres.index, nombres.values)
+        barres = ax.bar(nombres.index, nombres.values)
+        barres[12].set_color("#eea01a")
+        barres[12].set_label("12 h : effectif ajusté")
+        ax.scatter(12, midi_brut, color="#ef4444", marker="D", label="12 h : effectif observé", zorder=3)
         ax.set_xlabel("Heure")
         ax.set_ylabel("Nombre de crimes rapportés")
         ax.set_title("Nombre de crimes selon l’heure")
@@ -65,7 +69,7 @@ class Graphiques:
         ax = fig.add_subplot()
         image = ax.imshow(tableau, cmap="YlOrRd", aspect="auto", vmin=0,
                           vmax=max(1, tableau.to_numpy().max()))
-        fig.colorbar(image, ax=ax, label="Nombre de crimes rapportés")
+        fig.colorbar(image, ax=ax, label="Effectif (12 h ajusté)")
         ax.set_xticks(range(24))
         ax.set_yticks(range(7), JOURS)
         ax.set_xlabel("Heure")
@@ -84,7 +88,8 @@ class Graphiques:
                 titre += (f"\n{JOURS[jour]} à {heure} h : "f"{int(tableau.loc[jour, heure])} incidents")
 
 
-        ax.set_title(f"{titre} — {len(donnees)} incident(s) au total (Données brutes)")
+        ax.set_title(f"{titre} — {len(donnees)} incidents observés au total\n"
+                     "Colonne 12 h : moyenne des effectifs de 11 h et 13 h")
         fig.tight_layout()
         return fig
         
@@ -138,6 +143,14 @@ class Graphiques:
     def top_5(self, top, source_top):
         from textwrap import fill
         from matplotlib.figure import Figure
+
+        if top.empty:
+            fig = Figure(figsize=(10, 5.2), facecolor="#2f3136")
+            ax = fig.add_subplot()
+            ax.set_axis_off()
+            ax.text(0.5, 0.5, "Aucune donnée disponible", ha="center", va="center", color="white",
+                    fontsize=18, transform=ax.transAxes)
+            return fig
 
         top = top.sort_values()
 
@@ -233,11 +246,28 @@ class Graphiques:
 
 # Graphique comparant les indices de risque de deux scénarios.
     def comparer_indices(self, comparaison):
-        indice1 = comparaison["resultat1"].indice
-        indice2 = comparaison["resultat2"].indice
+        indice1 = comparaison["resultat1"].indice_brut
+        indice2 = comparaison["resultat2"].indice_brut
 
         indices = [indice1, indice2]
-        noms = ["Scénario 1", "Scénario 2"]
+
+        scenario1 = comparaison["scenario1"]
+        scenario2 = comparaison["scenario2"]
+
+        noms = []
+
+        for rang, scenario in enumerate([scenario1, scenario2], start=1):
+            sexe = "Homme" if scenario["sexe"] == "M" else "Femme"
+            jour = JOURS[scenario["jour_semaine"]]
+
+            nom = (
+                f"Scénario {rang}\n"
+                f"{scenario['secteur']}\n"
+                f"{jour} - {scenario['heure']} h\n"
+                f"{sexe}, {scenario['age']} ans"
+            )
+
+            noms.append(nom)
 
         # Couleurs des deux scenarios
         if indice1 > indice2:
@@ -263,14 +293,14 @@ class Graphiques:
             label="Indice de référence (1.00)")
 
         ax.set_title(
-            "Comparaison des indices de risque",
+            "Comparaison des indices de fréquence",
             fontsize=26,
             color="white",
             fontweight="bold",
             pad=15)
 
-        ax.set_ylabel("Indice de risque relatif", fontsize=18, color="white", labelpad=15)
-        ax.tick_params(axis="both", labelsize=13, colors="white")
+        ax.set_ylabel("Indice de fréquence relatives", fontsize=18, color="white", labelpad=15)
+        ax.tick_params(axis="both", labelsize=16, colors="white")
 
         # Afficher les valeurs par dessus chaque barre.
         for barre, valeur in zip(barres, indices):
@@ -305,38 +335,37 @@ class Graphiques:
             left=0.10,
             right=0.95,
             top=0.85,
-            bottom=0.10
+            bottom=0.20
         )
 
         return fig
 
 
     # Affiche les contributions des facteurs a la difference.
-    def graphique_contributions(self, contributions):
+    def graphique_contributions(self, comparaison):
+        contributions = comparaison["contributions"]
+
+        partiels1 = comparaison["resultat1"].partiels_bruts
+        partiels2 = comparaison["resultat2"].partiels_bruts
+
         if contributions is None:
             raise ValueError("Les contributions sont indisponibles.")
 
         # Meilleurs noms pour l'affichage.
-        noms_facteurs = {
-            "secteur": "Secteur",
-            "jour_semaine": "Jour",
-            "heure": "Heure",
-            "tranche_age": "Tranche d'âge",
-            "sexe": "Sexe",
-        }
+        noms_facteurs = NOMS_FACTEURS
 
         facteurs = list(contributions.keys())
         valeurs = list(contributions.values())
 
         noms = [noms_facteurs.get(f, f) for f in facteurs]
 
-        # Bleu = augmente, rouge = diminution.
+        # rouge = augmente, vert = diminution.
         couleurs = []
         for valeur in valeurs:
             if valeur > 0:
-                couleurs.append("#16a34a")
-            elif valeur < 0:
                 couleurs.append("#dc2626")
+            elif valeur < 0:
+                couleurs.append("#16a34a")
             else:
                 couleurs.append("#64748b")
 
@@ -351,6 +380,76 @@ class Graphiques:
 
         # Met facteur le plus important en haut.
         ax.invert_yaxis()
+
+        # Masquer les anciennes etiquettes de laxe des Y.
+        ax.tick_params(axis="y", labelleft=False)
+
+        for i, facteur in enumerate(facteurs):
+            nom = noms_facteurs.get(facteur, facteur)
+
+            indice1 = partiels1[facteur]
+            indice2 = partiels2[facteur]
+
+            # determiner la couleur de chaque indice.
+            if indice1 < indice2:
+                couleur1 = "#4ade80"
+                couleur2 = "#f87171"
+
+            elif indice1 > indice2:
+                couleur1 = "#f87171"
+                couleur2 = "#4ade80"
+
+            else:
+                couleur1 = "#909ea5"
+                couleur2 = "#909ea5"
+
+            # afficher le nom du facteur
+            ax.text(
+                -0.02, i - 0.17,
+                nom,
+                transform=ax.get_yaxis_transform(),
+                ha="right",
+                va="center",
+                fontsize=18,
+                color="white"
+            )
+
+            # lindice du scenario 1.
+            ax.text(
+                -0.09, i + 0.17,
+                f"{indice1:.2f}",
+                transform=ax.get_yaxis_transform(),
+                ha="right",
+                va="center",
+                fontsize=17,
+                color=couleur1,
+                fontweight="bold"
+            )
+
+            # Afficher la fleche avec la couleur du scenario 2.
+            ax.text(
+                -0.08, i + 0.18,
+                "→",
+                transform=ax.get_yaxis_transform(),
+                ha="center",
+                va="center",
+                fontsize=17,
+                color=couleur2,
+                fontweight="bold"
+            )
+
+            # lindice du scenario 2.
+            ax.text(
+                -0.02, i + 0.17,
+                f"{indice2:.2f}",
+                transform=ax.get_yaxis_transform(),
+                ha="right",
+                va="center",
+                fontsize=17,
+                color=couleur2,
+                fontweight="bold"
+            )
+
 
         ax.set_title(
             "Contribution des facteurs",
@@ -400,11 +499,23 @@ class Graphiques:
         for bordure in ax.spines.values():
             bordure.set_visible(False)
 
+        # Explication des contributions logarithmiques
+        fig.text(
+            0.5,
+            0.03,
+            "Rouge : augmentation de l'indice du scénario 2.\n"
+            "Vert : diminution de l'indice du scénario 2.\n"
+            "Calculs sur les indices non arrondis",
+            ha="center",
+            fontsize=13,
+            color="white"
+        )
+
         fig.subplots_adjust(
-                    left=0.12,
+                    left=0.21,
                     right=0.95,
                     top=0.85,
-                    bottom=0.15
+                    bottom=0.28
                 )
 
         return fig

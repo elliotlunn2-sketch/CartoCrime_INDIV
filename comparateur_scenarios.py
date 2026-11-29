@@ -12,14 +12,14 @@ class ComparateurScenarios:
         resultat1 = self.calculateur.calculer_indice(scenario1)
         resultat2 = self.calculateur.calculer_indice(scenario2)
 
-        indice1 = resultat1.indice
-        indice2 = resultat2.indice
+        indice1 = resultat1.indice_brut
+        indice2 = resultat2.indice_brut
 
-        # Differnece entre les indices de risque
-        difference = round(indice2 - indice1, 2)
+        # Calculs sans arrondi intermédiaire.
+        difference = indice2 - indice1
 
         if indice1 != 0:
-            difference_pourcentage = round((difference / indice1) * 100, 2)
+            difference_pourcentage = difference / indice1 * 100
         else:
             difference_pourcentage = None  # Évite la division par zéro si l'indice du scénario 1 est nul
 
@@ -62,9 +62,9 @@ class ComparateurScenarios:
             indice1 = partiels1[facteur]
             indice2 = partiels2[facteur]
 
-            # Calculer la contribution du facteur avec logarithme pour éviter les problèmes de multiplication de petits nombres.
+            # Décomposer le logarithme du rapport des deux moyennes géométriques.
             contribution = log(indice2 / indice1) / nb_facteurs
-            contributions[facteur] = contribution * 100  # Convertir en pourcentage
+            contributions[facteur] = contribution * 100  # Échelle logarithmique x100
 
         # Trier les facteurs
         contributions = dict(sorted(
