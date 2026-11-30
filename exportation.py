@@ -37,7 +37,7 @@ class Exportation:
             fichier.write("\nRÉSULTATS\n")
             self._ecrire_resultat(fichier, resultat)
             fichier.write("\nTOP 5 DES CRIMES\n")
-            if source_top is None:
+            if source_top is not None:
                 fichier.write(f"Source du classement : {source_top}\n")
             else:
                 fichier.write("Si moins de 30 incidents, classement du secteur entier.\n")

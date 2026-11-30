@@ -32,8 +32,8 @@ def main():
 
     try:
         donnees = ChargeurDonnees(chemin).charger()
-    except (OSError, ValueError) as erreur:
-        messagebox.showerror("Chragement impossible", str(erreur))
+    except (OSError, ValueError, EOFError) as erreur:
+        messagebox.showerror("Chargement impossible", str(erreur))
         return
 
     app = App(donnees)

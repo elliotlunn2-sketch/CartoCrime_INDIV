@@ -29,7 +29,7 @@ class ResultatRisque:
         self.facteurs_ignores = [] if facteurs_ignores is None else facteurs_ignores
         self.categorie = categorie                      # Catégorie de risque (faible, moyen, élevé)
         self.indices_partiels = indices_partiels        # ex "heure": 1.8, "secteur": 0.5, "age": 1.2, "sexe": 1.0
-        self.facteur_dominant = facteur_dominant        # facteur qui a le plus contribué à l'indice de risque relatif
+        self.facteur_dominant = facteur_dominant        # facteur avec l'indice partiel est le plus éloigné de 1.
         self.partiels_bruts = partiels_bruts            # Indices partiels bruts (avant arrondissements)
 
     def __str__(self):
@@ -47,7 +47,7 @@ class CalculateurRisque:
         self._ref_secteur = self._calculer_reference(self.donnees, "secteur")       # C'est la référence du secteur qui est calculé sur tout le fichier (un secteur vs un autre)
         self._refs_par_secteur = {}   # C'est la référence des facteurs qui sont calculés une fois par secteur et stocker ici.
 
-    def _calculer_reference(self, donnees, facteur):      # Ça return un dictionnaire.
+    def _calculer_reference(self, donnees, facteur):      # Cela retourne les effectifs et leur moyenne.
         """Pour un facteur dans un ensemble de données: nb d'incidents par valeur + moyenne de référence."""
         total = len(donnees)
         comptes = donnees[facteur].value_counts()
@@ -65,7 +65,7 @@ class CalculateurRisque:
         return comptes, moyenne
 
     def _reference_du_secteur(self, secteur):
-        """Références de chaque facteur calculés seulement avec les inicdents de ce secteur ci."""
+        """Références de chaque facteur calculés seulement avec les incidents de ce secteur ci."""
         if secteur not in self._refs_par_secteur:
             sous_ensemble = self.donnees[self.donnees["secteur"] == secteur]
             references = {}
@@ -93,7 +93,7 @@ class CalculateurRisque:
         return None if pd.isna(resultat) else str(resultat)
 
     def _valeur_du_scenario(self, scenario: dict):  #scenario est un dictionnarie
-        """"Facteurs réellement forunis pas l'utilisateur (les champs vides sont ignorées)"""
+        """"Facteurs réellement fournis par l'utilisateur (les champs vides sont ignorées)"""
 
         valeurs = {
             "secteur": scenario.get("secteur"),
@@ -110,7 +110,8 @@ class CalculateurRisque:
 
     def calculer_indice(self, scenario: dict):
         """Indice partiel = incidents de la valeur / moyenne de référence du facteur.
-        Indice globale = moyenne géométrique des indices partiels (1.0 = risque moyen)."""
+        Indice global = moyenne géométrique des indices partiels.
+        Un indice de 1.0 correspond à la référence du modèle"""
 
         valeurs = self._valeur_du_scenario(scenario)
 

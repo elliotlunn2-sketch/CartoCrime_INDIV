@@ -3,7 +3,6 @@ from tkinter import filedialog, messagebox
 from exportation import Exportation
 from Interface.formulaire import Formulaire
 from Interface.resultats import Resultats
-from chargeur_donnees import ChargeurDonnees
 from risk_calculator import CalculateurRisque
 from graphiques import Graphiques
 from comparateur_scenarios import ComparateurScenarios
@@ -41,7 +40,7 @@ class App (ctk.CTk):
             "Par âge": self.graphiques.par_age(),
         }
 
-        #Création des panneau formulaire et résultats
+        #Création des panneaux formulaire et résultats
         secteurs = sorted(donnees["secteur"].unique())
         self.left_panel = Formulaire(self, on_analyser=self.analyser, secteurs=secteurs)
         self.right_panel  = Resultats(self, figures)     
@@ -66,7 +65,7 @@ class App (ctk.CTk):
             pady=10
         )
 
-        # Texte inidquant le scenario memoriser.
+        # Texte inidquant le scénario mémoriser.
         self.label_comparaison=ctk.CTkLabel(
             self.left_panel,
             text="Aucun scénario mémorisé",

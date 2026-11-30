@@ -24,14 +24,26 @@ class Graphiques:
 
         fig = Figure(figsize = (6,3))
         ax = fig.add_subplot()
+
+        # Barre grise représentant l'effectif observé à midi.
+        ax.bar(
+            12,
+            midi_brut,
+            color="gray",
+            alpha=0.35,
+            label="12 h : effectif observé"
+        )
+
+        # Barres représentant les effectifs ajusté
         barres = ax.bar(nombres.index, nombres.values)
         barres[12].set_color("#eea01a")
         barres[12].set_label("12 h : effectif ajusté")
-        ax.scatter(12, midi_brut, color="#ef4444", marker="D", label="12 h : effectif observé", zorder=3)
+
         ax.set_xlabel("Heure")
         ax.set_ylabel("Nombre de crimes rapportés")
         ax.set_title("Nombre de crimes selon l’heure")
         ax.set_xticks(range(24))
+        ax.legend()
         fig.tight_layout()
         return fig
     
@@ -139,7 +151,7 @@ class Graphiques:
         fig.tight_layout()
         return fig
 
-# Je créer le graphique du top 5 des crimes les plus rapportés pour le scénario donné.
+# Je crée le graphique du top 5 des crimes les plus rapportés pour le scénario donné.
     def top_5(self, top, source_top):
         from textwrap import fill
         from matplotlib.figure import Figure
@@ -204,11 +216,11 @@ class Graphiques:
         ax.spines["left"].set_color("white")
         ax.spines["bottom"].set_color("white")
 
-        # Quadtrllage
+        # Quadrillage
         ax.grid(axis="x", linestyle="--", alpha=0.15, color="white")
         ax.set_axisbelow(True)
 
-        # AFficher les valeurs sur les barres
+        # Afficher les valeurs sur les barres
         max_val = max(top.values)
         for barre,valeur in zip(barres, top.values):
             ax.text(
@@ -299,7 +311,7 @@ class Graphiques:
             fontweight="bold",
             pad=15)
 
-        ax.set_ylabel("Indice de fréquence relatives", fontsize=18, color="white", labelpad=15)
+        ax.set_ylabel("Indice de fréquence relative", fontsize=18, color="white", labelpad=15)
         ax.tick_params(axis="both", labelsize=16, colors="white")
 
         # Afficher les valeurs par dessus chaque barre.
@@ -332,10 +344,10 @@ class Graphiques:
         )
 
         fig.subplots_adjust(
-            left=0.10,
+            left=0.14,
             right=0.95,
             top=0.85,
-            bottom=0.20
+            bottom=0.23
         )
 
         return fig
@@ -463,7 +475,7 @@ class Graphiques:
             "Contribution logarithmique (×100)",
             fontsize=16,
             color="white",
-            labelpad=15
+            labelpad=10
         )
 
         ax.tick_params(axis="x", labelsize=14, colors="white")
@@ -515,7 +527,7 @@ class Graphiques:
                     left=0.21,
                     right=0.95,
                     top=0.85,
-                    bottom=0.28
+                    bottom=0.30
                 )
 
         return fig

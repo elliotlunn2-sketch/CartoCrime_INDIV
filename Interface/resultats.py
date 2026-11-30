@@ -20,7 +20,7 @@ class Resultats(ctk.CTkFrame):
         self.indice = ctk.CTkLabel(self.carte, text="—", font=("Segoe UI", 17,), text_color="white", wraplength=720)
         self.indice.grid(row=1, column=0, pady=(0, 25))
 
-        #Texte initiale
+        #Texte initial
         self.categorie = ctk.CTkLabel(self.carte, text="Remplissez le scénario à analyser", font=("Segoe UI", 30, "bold"), text_color="white")
         self.categorie.grid(row=0, column=0, pady=(25, 0))
 
@@ -96,7 +96,7 @@ class Resultats(ctk.CTkFrame):
         resultat2 = comparaison["resultat2"]
         pourcentage = comparaison["difference_pourcentage"]
 
-        # Determiner la couleur selon la variation de l'inidce.
+        # Determiner la couleur selon la variation de l'indice.
         if comparaison["difference"] > 0:
             couleur = COULEURS["élevé"]
         elif comparaison["difference"] < 0:
@@ -137,7 +137,7 @@ class Resultats(ctk.CTkFrame):
         self.message_comparaison.pack_forget()
         self._placer_figure("Comparaison", figure_indices)
 
-        # Affciher les contributions.
+        # Afficher les contributions.
         if figure_contributions is not None:
             self.message_contributions.pack_forget()
             self._placer_figure("Contributions", figure_contributions)
